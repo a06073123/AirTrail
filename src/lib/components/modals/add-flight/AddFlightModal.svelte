@@ -4,25 +4,27 @@
   import { defaults, type Infer, superForm } from 'sveltekit-superforms';
   import { zod4 as zod } from 'sveltekit-superforms/adapters';
 
-  import { page } from '$app/state';
+  import BoardingPassImport from './BoardingPassImport.svelte';
+
   import {
     customFieldPayload,
     FlightEditorFooter,
     FlightForm,
   } from '#lib/components/modals/flight-form/index.ts';
   import {
-    Modal,
-    ModalBreadcrumbHeader,
-  } from '#lib/components/ui/modal/index.ts';
-  import {
     notifySaved,
     preloadForAirports,
   } from '#lib/components/recap/home/save-confirmation.svelte.ts';
+  import {
+    Modal,
+    ModalBreadcrumbHeader,
+  } from '#lib/components/ui/modal/index.ts';
   import { flightAddedState } from '#lib/state.svelte.ts';
   import { trpc } from '#lib/trpc/index.ts';
   import { invalidateFlightData } from '#lib/trpc/invalidation.ts';
   import { toastSaveError } from '#lib/utils/toast-save-error.ts';
   import { flightFormSchema } from '#lib/zod/flight.ts';
+  import { page } from '$app/state';
 
   let { open = $bindable() }: { open: boolean } = $props();
 
@@ -115,6 +117,7 @@
 >
   <ModalBreadcrumbHeader section="Flights" title="New flight" icon={Globe} />
   <form method="POST" action="/api/flight/save/form" use:enhance>
+    <BoardingPassImport {form} {open} />
     <FlightForm
       bind:this={flightForm}
       {form}
