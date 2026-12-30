@@ -8,6 +8,7 @@ export type FlightTrackEdgeStyle = {
   altitudeFeet: number | null;
   ground: boolean;
   estimated: boolean;
+  predictPoint?: boolean;
 };
 
 export type FlightTrackRun = FlightTrackIdentity & FlightTrackEdgeStyle;
@@ -218,6 +219,7 @@ export const getFlightTrackEdgeStyle = (
         : roundFlightTrackAltitude(metersToFeet(altitude)),
     ground,
     estimated: end.incomingEdge.estimated ?? false,
+    predictPoint: false,
   };
 };
 
@@ -227,7 +229,9 @@ export const flightTrackStylesMatch = (
 ) =>
   left.altitudeFeet === right.altitudeFeet &&
   left.ground === right.ground &&
-  left.estimated === right.estimated;
+  left.estimated === right.estimated &&
+  // Missing and false are the same style, so existing runs do not split.
+  (left.predictPoint === true) === (right.predictPoint === true);
 
 // Colour bands outside the palette range all share the same end colours.
 const altitudeBands = [

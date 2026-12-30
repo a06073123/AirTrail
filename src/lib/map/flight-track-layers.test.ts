@@ -255,7 +255,14 @@ describe('flight track layers', () => {
           (total, run) => total + run.displayPath.length,
           0,
         ) +
-      data.groundRuns.reduce((total, run) => total + run.displayPath.length, 0);
+      data.groundRuns.reduce(
+        (total, run) => total + run.displayPath.length,
+        0,
+      ) +
+      data.predictRuns.reduce(
+        (total, run) => total + run.displayPath.length,
+        0,
+      );
 
     expect(renderedPointCount).toBeLessThanOrEqual(
       MAX_FLIGHT_TRACK_DISPLAY_POINTS,
@@ -325,6 +332,7 @@ describe('flight track layers', () => {
       'altitude-track-path-layer',
       'estimated-track-underlay-layer',
       'estimated-track-path-layer',
+      'predict-track-path-layer',
       'ghost-track-path',
     ]);
     expect(layers[0]!.props.data).toEqual([]);
@@ -336,7 +344,8 @@ describe('flight track layers', () => {
     ).toBe(4.5);
     expect(layers[2]!.props.data).toBe(data.solidRuns);
     expect(layers[3]!.props.data).toBe(data.estimatedRuns);
-    expect(layers[5]!.props.data).toBe(data.paths);
+    expect(layers[5]!.props.data).toBe(data.predictRuns);
+    expect(layers[6]!.props.data).toBe(data.paths);
   });
 
   it('wraps every track layer at the antimeridian when asked', () => {
@@ -366,7 +375,7 @@ describe('flight track layers', () => {
       target: [],
     });
     const pickingPath = runtimeProps<RenderableFlightTrackPath>(
-      layers[5]!,
+      layers[6]!,
     ).getPath(data.paths[0]!, {
       index: 0,
       data: data.paths,
