@@ -75,7 +75,97 @@ const formFieldsForScan = (raw: string, referenceDate: Date) => {
   return mapBcbpLegToFormFields(decoded.value, 0, referenceDate);
 };
 
+const DESMARAIS_TWO_LEG =
+  'M2DESMARAIS/LUC       EABC123 YULFRAAC 0834 226F001A0025 14D>6181WW6225BAC 00141234560032A0141234567890 1AC AC 1234567890123    20KYLX58ZDEF456 FRAGVALH 3664 227C012C0002 12E2A0140987654321 1AC AC 1234567890123    2PCNWQ^164GIWVC5EH7JNT684FVNJ91W2QA4DVN5J8K4F0L0GEQ3DF5TGBN8709HKT5D3DW3GBHFCVHMY7J5T6HFR41W2QA4DVN5J8K4F0L0GE';
+
 describe('decodeBcbp', () => {
+  it('decodes the two-leg Desmarais sample', () => {
+    const decoded = decodeBcbp(DESMARAIS_TWO_LEG);
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+
+    expect(decoded.value).toEqual({
+      formatCode: 'M',
+      legCount: '2',
+      passengerName: 'DESMARAIS/LUC',
+      eTicket: 'E',
+      version: '6',
+      conditional: {
+        versionMarker: '>',
+        version: '6',
+        uniqueSize: '18',
+        passengerDescription: '1',
+        checkinSource: 'W',
+        issuanceSource: 'W',
+        issueDate: '6225',
+        documentType: 'B',
+        issuer: 'AC',
+        bagTag1: '0014123456003',
+      },
+      legs: [
+        {
+          pnr: 'ABC123',
+          from: 'YUL',
+          to: 'FRA',
+          carrier: 'AC',
+          flightNumber: '0834',
+          flightDate: '226',
+          compartment: 'F',
+          seat: '001A',
+          sequence: '0025',
+          passengerStatus: '1',
+          varSize: '4D',
+          conditional: {
+            repeatedSize: '2A',
+            airlineNumeric: '014',
+            documentNumber: '1234567890',
+            selectee: '',
+            intlDocVerification: '1',
+            marketingCarrier: 'AC',
+            ffAirline: 'AC',
+            ffNumber: '1234567890123',
+            idAdIndicator: '',
+            freeBaggage: '20K',
+            fastTrack: 'Y',
+          },
+          airlineUse: 'LX58Z',
+        },
+        {
+          pnr: 'DEF456',
+          from: 'FRA',
+          to: 'GVA',
+          carrier: 'LH',
+          flightNumber: '3664',
+          flightDate: '227',
+          compartment: 'C',
+          seat: '012C',
+          sequence: '0002',
+          passengerStatus: '1',
+          varSize: '2E',
+          conditional: {
+            repeatedSize: '2A',
+            airlineNumeric: '014',
+            documentNumber: '0987654321',
+            selectee: '',
+            intlDocVerification: '1',
+            marketingCarrier: 'AC',
+            ffAirline: 'AC',
+            ffNumber: '1234567890123',
+            idAdIndicator: '',
+            freeBaggage: '2PC',
+            fastTrack: 'N',
+          },
+          airlineUse: 'WQ',
+        },
+      ],
+      security: {
+        type: '1',
+        length: 100,
+        data: 'GIWVC5EH7JNT684FVNJ91W2QA4DVN5J8K4F0L0GEQ3DF5TGBN8709HKT5D3DW3GBHFCVHMY7J5T6HFR41W2QA4DVN5J8K4F0L0GE',
+      },
+    });
+  });
+
   it('decodes the 60-character mandatory pass and maps the closest flight date', () => {
     expect(CANONICAL.length).toBe(60);
     const decoded = decodeBcbp(CANONICAL);
@@ -85,10 +175,11 @@ describe('decodeBcbp', () => {
     const pass = decoded.value;
     expect(pass).toMatchObject({
       formatCode: 'M',
-      legCount: 1,
+      legCount: '1',
       passengerName: 'SMITH/JOHN',
-      electronicTicket: 'E',
-      issueDate: null,
+      eTicket: 'E',
+      version: null,
+      conditional: null,
       security: null,
     });
     expect(pass.legs).toHaveLength(1);
@@ -96,14 +187,16 @@ describe('decodeBcbp', () => {
       pnr: 'ABC123',
       from: 'JFK',
       to: 'LAX',
-      operatingCarrier: 'AA',
-      flightNumberRaw: '1234 ',
-      julianDay: 32,
+      carrier: 'AA',
+      flightNumber: '1234',
+      flightDate: '032',
       compartment: 'Y',
-      seatRaw: '014A',
-      checkInSequence: '0042',
+      seat: '014A',
+      sequence: '0042',
       passengerStatus: '1',
-      variableSize: 0,
+      varSize: '00',
+      conditional: null,
+      airlineUse: '',
     });
 
     expect(mapBcbpLegToFormFields(pass, 0, REFERENCE)).toEqual({
@@ -137,11 +230,15 @@ describe('decodeBcbp', () => {
         status: '1',
         variable,
       }) +
-      '^160NOTACHECKSUM';
+      '^10CNOTACHECKSUM';
 
     const pass = mustDecode(raw);
-    expect(pass.issueDate).toEqual({ yearDigit: 6, julianDay: 225 });
-    expect(pass.security).toBe('^160NOTACHECKSUM');
+    expect(pass.conditional?.issueDate).toBe('6225');
+    expect(pass.security).toEqual({
+      type: '1',
+      length: 12,
+      data: 'NOTACHECKSUM',
+    });
     expect(mapBcbpLegToFormFields(pass, 0, REFERENCE)?.departureDate).toBe(
       '2026-02-01',
     );
@@ -176,9 +273,9 @@ describe('decodeBcbp', () => {
       });
 
     const pass = mustDecode(raw);
-    expect(pass.legCount).toBe(2);
-    expect(pass.legs.map((leg) => leg.variableSize)).toEqual([0, 0]);
-    expect(pass.issueDate).toBeNull();
+    expect(pass.legCount).toBe('2');
+    expect(pass.legs.map((leg) => leg.varSize)).toEqual(['00', '00']);
+    expect(pass.conditional).toBeNull();
 
     expect(mapBcbpLegToFormFields(pass, 0, REFERENCE)).toMatchObject({
       fromIata: 'JFK',
@@ -230,14 +327,14 @@ describe('decodeBcbp', () => {
       });
 
     const pass = mustDecode(raw);
-    expect(pass.issueDate).toEqual({ yearDigit: 6, julianDay: 225 });
+    expect(pass.conditional?.issueDate).toBe('6225');
     expect(pass.legs[1]).toMatchObject({
       pnr: 'XYZ789',
       from: 'LAX',
       to: 'SFO',
-      operatingCarrier: 'UA',
-      flightNumberRaw: '200  ',
-      julianDay: 40,
+      carrier: 'UA',
+      flightNumber: '200',
+      flightDate: '040',
     });
   });
 
@@ -261,7 +358,7 @@ describe('decodeBcbp', () => {
       });
 
     const pass = mustDecode(raw);
-    expect(pass.issueDate).toBeNull();
+    expect(pass.conditional?.issueDate).toBeUndefined();
     expect(mapBcbpLegToFormFields(pass, 0, REFERENCE)).toMatchObject({
       flightNumber: '123',
       departureDate: '2027-02-01',
@@ -325,12 +422,12 @@ describe('decodeBcbp', () => {
         status: '1',
         variable: filler,
       }) +
-      '^SEC';
+      '^103XYZ';
 
     const pass = mustDecode(raw);
-    expect(pass.legs[0]?.variableSize).toBe(77);
-    expect(pass.issueDate).toBeNull();
-    expect(pass.security).toBe('^SEC');
+    expect(pass.legs[0]?.varSize).toBe('4D');
+    expect(pass.conditional).toBeNull();
+    expect(pass.security).toEqual({ type: '1', length: 3, data: 'XYZ' });
   });
 
   it('decodes the IATA resolution 792 conditional samples without trimming them', () => {
@@ -344,17 +441,21 @@ describe('decodeBcbp', () => {
       'M1DOE/JOHN            EXXX007 LISLCGTP 1080 204Y002D0003 35C>2180      B1A              2904712345678900                           *306      09     BRND';
 
     const singlePass = mustDecode(single);
-    expect(singlePass.issueDate).toEqual({ yearDigit: 1, julianDay: 325 });
-    expect(singlePass.security).toBe('^108ABCDEFGH');
+    expect(singlePass.conditional?.issueDate).toBe('1325');
+    expect(singlePass.security).toEqual({
+      type: '1',
+      length: 8,
+      data: 'ABCDEFGH',
+    });
     expect(singlePass.legs[0]).toMatchObject({
       from: 'YUL',
       to: 'FRA',
-      operatingCarrier: 'AC',
-      flightNumberRaw: '0834 ',
-      julianDay: 326,
+      carrier: 'AC',
+      flightNumber: '0834',
+      flightDate: '326',
       compartment: 'J',
-      seatRaw: '003A',
-      variableSize: 0x67,
+      seat: '003A',
+      varSize: '67',
     });
 
     const multiPass = mustDecode(multi);
@@ -363,20 +464,26 @@ describe('decodeBcbp', () => {
       pnr: 'DEF456',
       from: 'FRA',
       to: 'GVA',
-      flightNumberRaw: '3664 ',
-      julianDay: 327,
-      variableSize: 0x2e,
+      flightNumber: '3664',
+      flightDate: '327',
+      varSize: '2E',
     });
-    expect(multiPass.security).toBe('^108ABCDEFGH');
+    expect(multiPass.security).toEqual({
+      type: '1',
+      length: 8,
+      data: 'ABCDEFGH',
+    });
 
     const issuedPass = mustDecode(issued);
-    expect(issuedPass.issueDate).toEqual({ yearDigit: 7, julianDay: 34 });
+    expect(issuedPass.conditional?.issueDate).toBe('7034');
     expect(issuedPass.security).toBeNull();
     expect(
       mapBcbpLegToFormFields(issuedPass, 0, new Date('2018-04-02T00:00:00Z'))
         ?.departureDate,
     ).toBe('2017-02-03');
 
-    expect(mustDecode(blankIssue).issueDate).toBeNull();
+    expect(mustDecode(blankIssue).conditional?.issueDate ?? '').not.toMatch(
+      /^\d{4}$/,
+    );
   });
 });

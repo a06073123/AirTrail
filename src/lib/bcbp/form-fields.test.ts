@@ -12,26 +12,35 @@ const REFERENCE = new Date('2026-12-30T00:00:00Z');
 const pad = (value: string, width: number) => value.padEnd(width, ' ');
 
 const passWith = (
-  leg: Pick<BcbpLeg, 'flightNumberRaw' | 'seatRaw' | 'julianDay'> &
-    Partial<BcbpLeg>,
-  issueDate: BcbpPass['issueDate'] = null,
+  leg: Pick<BcbpLeg, 'flightNumber' | 'seat' | 'flightDate'> & Partial<BcbpLeg>,
+  issueDate?: string,
 ): BcbpPass => ({
   formatCode: 'M',
-  legCount: 1,
+  legCount: '1',
   passengerName: 'SMITH/JOHN',
-  electronicTicket: 'E',
-  issueDate,
+  eTicket: 'E',
+  version: issueDate ? '6' : null,
+  conditional: issueDate
+    ? {
+        versionMarker: '>',
+        version: '6',
+        uniqueSize: '07',
+        issueDate,
+      }
+    : null,
   security: null,
   legs: [
     {
       pnr: 'ABC123',
       from: 'JFK',
       to: 'LAX',
-      operatingCarrier: 'AA',
+      carrier: 'AA',
       compartment: 'Y',
-      checkInSequence: '42',
+      sequence: '0042',
       passengerStatus: '1',
-      variableSize: 0,
+      varSize: '00',
+      conditional: null,
+      airlineUse: '',
       ...leg,
     },
   ],
@@ -86,8 +95,8 @@ describe('mapBcbpLegToFormFields', () => {
     const decoded = decodeBcbp(singleLegBarcode('1234', '014A', 'Y', '365'));
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
-    expect(decoded.value.issueDate).toBeNull();
-    expect(decoded.value.legs[0]?.julianDay).toBe(365);
+    expect(decoded.value.conditional).toBeNull();
+    expect(decoded.value.legs[0]?.flightDate).toBe('365');
 
     const fields = mapBcbpLegToFormFields(
       decoded.value,
@@ -111,9 +120,9 @@ describe('mapBcbpLegToFormFields', () => {
     expect(
       mapBcbpLegToFormFields(
         passWith({
-          flightNumberRaw: '0000A',
-          seatRaw: '014A',
-          julianDay: 32,
+          flightNumber: '0000A',
+          seat: '014A',
+          flightDate: '032',
         }),
         0,
         REFERENCE,
@@ -153,8 +162,8 @@ describe('mapBcbpLegToFormFields', () => {
 
   it('places the flight in the issue year closest to the reference date', () => {
     const pass = passWith(
-      { flightNumberRaw: '1234 ', seatRaw: '014A', julianDay: 32 },
-      { yearDigit: 6, julianDay: 225 },
+      { flightNumber: '1234', seat: '014A', flightDate: '032' },
+      '6225',
     );
 
     expect(mapBcbpLegToFormFields(pass, 0, REFERENCE)?.departureDate).toBe(
@@ -174,9 +183,9 @@ describe('mapBcbpLegToFormFields', () => {
     expect(
       mapBcbpLegToFormFields(
         passWith({
-          flightNumberRaw: '1234 ',
-          seatRaw: '014A',
-          julianDay: 32,
+          flightNumber: '1234',
+          seat: '014A',
+          flightDate: '032',
         }),
         0,
         new Date(Number.NaN),
@@ -212,9 +221,9 @@ describe('mapBcbpLegToFormFields', () => {
 
   it('returns null for an out-of-range leg index', () => {
     const pass = passWith({
-      flightNumberRaw: '1234 ',
-      seatRaw: '014A',
-      julianDay: 32,
+      flightNumber: '1234',
+      seat: '014A',
+      flightDate: '032',
     });
     expect(mapBcbpLegToFormFields(pass, 1, REFERENCE)).toBeNull();
     expect(mapBcbpLegToFormFields(pass, -1, REFERENCE)).toBeNull();

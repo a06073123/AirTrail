@@ -163,27 +163,31 @@ export function mapBcbpLegToFormFields(
   const leg = pass.legs[legIndex];
   if (leg === undefined) return null;
 
-  let year: number | null;
-  if (pass.issueDate) {
-    year = chooseIssueYear(
-      pass.issueDate.yearDigit,
-      pass.issueDate.julianDay,
-      referenceDate,
-    );
-  } else {
-    year = chooseClosestFlightYear(leg.julianDay, referenceDate);
-  }
+  const flightJulian = Number(leg.flightDate);
+  if (!Number.isInteger(flightJulian)) return null;
+
+  const issueRaw = pass.conditional?.issueDate;
+  const issueMatch = /^([0-9])(\d{3})$/.exec(issueRaw ?? '');
+  const issueJulian =
+    issueMatch?.[2] === undefined ? null : Number(issueMatch[2]);
+  const year =
+    issueMatch?.[1] !== undefined &&
+    issueJulian !== null &&
+    issueJulian >= 1 &&
+    issueJulian <= 366
+      ? chooseIssueYear(Number(issueMatch[1]), issueJulian, referenceDate)
+      : chooseClosestFlightYear(flightJulian, referenceDate);
   if (year === null) return null;
 
-  const departure = dateFromJulianDay(year, leg.julianDay);
+  const departure = dateFromJulianDay(year, flightJulian);
   if (departure === null) return null;
 
   return {
     fromIata: leg.from,
     toIata: leg.to,
-    airlineIata: leg.operatingCarrier,
-    flightNumber: formatFlightNumber(leg.flightNumberRaw),
-    seatNumber: formatSeat(leg.seatRaw),
+    airlineIata: leg.carrier,
+    flightNumber: formatFlightNumber(leg.flightNumber),
+    seatNumber: formatSeat(leg.seat),
     seatClass: COMPARTMENT_CLASS[leg.compartment] ?? null,
     departureDate: formatUtcDay(departure),
   };

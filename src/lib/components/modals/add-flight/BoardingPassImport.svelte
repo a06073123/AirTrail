@@ -63,12 +63,12 @@
 
   const legFlightNumber = (current: BcbpPass, leg: BcbpLeg, index: number) => {
     const mapped = mapBcbpLegToFormFields(current, index, new Date());
-    return mapped?.flightNumber || leg.flightNumberRaw.trim();
+    return mapped?.flightNumber || leg.flightNumber;
   };
 
   const legLabel = (current: BcbpPass, leg: BcbpLeg, index: number) => {
     const flightNumber = legFlightNumber(current, leg, index);
-    const flight = [leg.operatingCarrier, flightNumber]
+    const flight = [leg.carrier, flightNumber]
       .filter((part) => part.length > 0)
       .join(' ');
     const route = `${leg.from || '?'} → ${leg.to || '?'}`;
