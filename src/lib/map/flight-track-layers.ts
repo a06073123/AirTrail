@@ -14,6 +14,10 @@ import {
   prepareFlightTrackDisplaySegments,
 } from './flight-track-display-geometry';
 import {
+  buildPredictPointSegments,
+  getPredictPointDashArray,
+} from './flight-track-predict';
+import {
   flightTrackStylesMatch,
   getFlightTrackAltitudeSections,
   getFlightTrackEdgeStyle,
@@ -38,6 +42,7 @@ type FlightTrackLayerData = {
   paths: RenderableFlightTrackPath[];
   solidRuns: RenderableFlightTrackRun[];
   estimatedRuns: RenderableFlightTrackRun[];
+  predictRuns: RenderableFlightTrackRun[];
   groundRuns: RenderableFlightTrackRun[];
 };
 
@@ -75,7 +80,47 @@ const estimatedPathStyle = new PathStyleExtension({
   dash: true,
   highPrecisionDash: true,
 });
+const predictPathStyle = new PathStyleExtension({
+  dash: true,
+  highPrecisionDash: true,
+});
 const ESTIMATED_UNDERLAY_WIDTH_SCALE = 0.56;
+
+const readAirportLonLat = (
+  airport: { lat?: unknown; lon?: unknown } | null | undefined,
+): { lon: number; lat: number } | null => {
+  if (
+    typeof airport?.lat !== 'number' ||
+    typeof airport.lon !== 'number' ||
+    !Number.isFinite(airport.lat) ||
+    !Number.isFinite(airport.lon)
+  ) {
+    return null;
+  }
+  return { lon: airport.lon, lat: airport.lat };
+};
+
+const buildPredictDisplayPath = (
+  from: readonly [number, number],
+  to: readonly [number, number],
+): [number, number][] => {
+  const displayPath: [number, number][] = [[from[0], from[1]]];
+  const segment = prepareFlightTrackDisplaySegments([
+    [from[0], from[1]],
+    [to[0], to[1]],
+  ])[0];
+  if (!segment) {
+    appendDisplayPoint(displayPath, to);
+    return displayPath;
+  }
+
+  const divisions = 2 ** segment.subdivisionDepth;
+  for (let step = 1; step < divisions; step++) {
+    appendDisplayPoint(displayPath, segment.coordinateAt(step / divisions));
+  }
+  appendDisplayPoint(displayPath, segment.coordinateAt(1));
+  return displayPath;
+};
 
 const prepareTrackEdges = (
   path: FlightTrackPath,
@@ -176,13 +221,35 @@ export const prepareFlightTrackLayerData = (
         );
       }
     }
+
+    // Display-only airport connectors. They are not recorded samples and do
+    // not join the picking path, which stays the stored track.
+    for (const segment of buildPredictPointSegments({
+      from: readAirportLonLat(path.from),
+      to: readAirportLonLat(path.to),
+      samples,
+    })) {
+      preparedRuns.push({
+        ...identity,
+        altitudeFeet: null,
+        ground: false,
+        estimated: false,
+        predictPoint: true,
+        displayPath: buildPredictDisplayPath(segment.from, segment.to),
+      });
+    }
     preparedPaths.push({ ...path, displayPath });
   }
 
   return {
     paths: preparedPaths,
-    solidRuns: preparedRuns.filter((run) => !run.estimated),
-    estimatedRuns: preparedRuns.filter((run) => run.estimated),
+    solidRuns: preparedRuns.filter(
+      (run) => !run.estimated && run.predictPoint !== true,
+    ),
+    estimatedRuns: preparedRuns.filter(
+      (run) => run.estimated && run.predictPoint !== true,
+    ),
+    predictRuns: preparedRuns.filter((run) => run.predictPoint === true),
     groundRuns: preparedRuns.filter((run) => run.ground),
   };
 };
@@ -286,6 +353,29 @@ export const buildFlightTrackLayers = ({
         const halfWidth = width / 2;
         return [10 / halfWidth, (20 + 1.5 * width) / halfWidth];
       },
+      dashJustified: false,
+      dashGapPickable: false,
+      capRounded: true,
+      updateTriggers: {
+        ...sharedPathOptions.updateTriggers,
+        getColor:
+          style === 'standard'
+            ? standardColorUpdateTriggers
+            : altitudeColorUpdateTriggers,
+        getDashArray: widthUpdateTriggers,
+      },
+    } as PathLayerProps<RenderableFlightTrackRun> & {
+      getDashArray: (run: RenderableFlightTrackRun) => [number, number];
+    }),
+    new PathLayer<RenderableFlightTrackRun>({
+      ...sharedPathOptions,
+      id: 'predict-track-path-layer',
+      extensions: [...extensions, predictPathStyle],
+      data: data.predictRuns,
+      getPath: (run) => run.displayPath,
+      getColor: style === 'standard' ? getStandardColor : getAltitudeColor,
+      getDashArray: (run: RenderableFlightTrackRun) =>
+        getPredictPointDashArray(getWidth(run)),
       dashJustified: false,
       dashGapPickable: false,
       capRounded: true,
