@@ -82,6 +82,22 @@ describe('mapBcbpLegToFormFields', () => {
     ).toBe('2025-12-31');
   });
 
+  it('maps Julian day 365 on 2026-01-10 to 31 Dec 2025', () => {
+    const decoded = decodeBcbp(singleLegBarcode('1234', '014A', 'Y', '365'));
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) return;
+    expect(decoded.value.issueDate).toBeNull();
+    expect(decoded.value.legs[0]?.julianDay).toBe(365);
+
+    const fields = mapBcbpLegToFormFields(
+      decoded.value,
+      0,
+      new Date('2026-01-10T00:00:00Z'),
+    );
+
+    expect(fields?.departureDate).toBe('2025-12-31');
+  });
+
   it('strips flight-number padding and keeps an operational suffix', () => {
     expect(
       fieldsFromBarcode(singleLegBarcode('0123', '014A', 'Y'))?.flightNumber,
