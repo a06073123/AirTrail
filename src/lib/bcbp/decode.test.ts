@@ -76,7 +76,7 @@ const formFieldsForScan = (raw: string, referenceDate: Date) => {
 };
 
 describe('decodeBcbp', () => {
-  it('decodes the 60-character mandatory pass and maps it in the reference year', () => {
+  it('decodes the 60-character mandatory pass and maps the closest flight date', () => {
     expect(CANONICAL.length).toBe(60);
     const decoded = decodeBcbp(CANONICAL);
     expect(decoded.ok).toBe(true);
@@ -113,7 +113,7 @@ describe('decodeBcbp', () => {
       flightNumber: '1234',
       seatNumber: '14A',
       seatClass: 'economy',
-      departureDate: '2026-02-01',
+      departureDate: '2027-02-01',
     });
   });
 
@@ -185,7 +185,7 @@ describe('decodeBcbp', () => {
       toIata: 'LAX',
       airlineIata: 'AA',
       flightNumber: '1234',
-      departureDate: '2026-02-01',
+      departureDate: '2027-02-01',
     });
     expect(mapBcbpLegToFormFields(pass, 1, REFERENCE)).toMatchObject({
       fromIata: 'LAX',
@@ -194,7 +194,7 @@ describe('decodeBcbp', () => {
       flightNumber: '567B',
       seatNumber: '1A',
       seatClass: 'business',
-      departureDate: '2026-02-02',
+      departureDate: '2027-02-02',
     });
     expect(mapBcbpLegToFormFields(pass, 2, REFERENCE)).toBeNull();
     expect(mapBcbpLegToFormFields(pass, -1, REFERENCE)).toBeNull();
@@ -264,7 +264,7 @@ describe('decodeBcbp', () => {
     expect(pass.issueDate).toBeNull();
     expect(mapBcbpLegToFormFields(pass, 0, REFERENCE)).toMatchObject({
       flightNumber: '123',
-      departureDate: '2026-02-01',
+      departureDate: '2027-02-01',
     });
   });
 

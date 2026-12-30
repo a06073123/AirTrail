@@ -63,7 +63,7 @@ const fieldsFromBarcode = (raw: string, referenceDate = REFERENCE) => {
 };
 
 describe('mapBcbpLegToFormFields', () => {
-  it('uses the reference calendar year when the barcode has no issue date', () => {
+  it('places a dateless flight in the calendar year closest to the reference date', () => {
     const fields = fieldsFromBarcode(singleLegBarcode('1234', '014A', 'Y'));
     expect(fields).toEqual({
       fromIata: 'JFK',
@@ -72,8 +72,14 @@ describe('mapBcbpLegToFormFields', () => {
       flightNumber: '1234',
       seatNumber: '14A',
       seatClass: 'economy',
-      departureDate: '2026-02-01',
+      departureDate: '2027-02-01',
     });
+    expect(
+      fieldsFromBarcode(
+        singleLegBarcode('1234', '014A', 'Y', '365'),
+        new Date('2026-01-10T00:00:00Z'),
+      )?.departureDate,
+    ).toBe('2025-12-31');
   });
 
   it('strips flight-number padding and keeps an operational suffix', () => {
@@ -144,10 +150,22 @@ describe('mapBcbpLegToFormFields', () => {
     ).toBe('2006-02-01');
   });
 
-  it('returns null when the julian day does not exist in the chosen year', () => {
+  it('skips years where the julian day does not exist', () => {
     expect(
-      fieldsFromBarcode(singleLegBarcode('1234', '014A', 'Y', '366')),
-    ).toBe(null);
+      fieldsFromBarcode(singleLegBarcode('1234', '014A', 'Y', '366'))
+        ?.departureDate,
+    ).toBe('2024-12-31');
+    expect(
+      mapBcbpLegToFormFields(
+        passWith({
+          flightNumberRaw: '1234 ',
+          seatRaw: '014A',
+          julianDay: 32,
+        }),
+        0,
+        new Date(Number.NaN),
+      ),
+    ).toBeNull();
     expect(
       fieldsFromBarcode(
         singleLegBarcode('1234', '014A', 'Y', '366'),
@@ -162,7 +180,7 @@ describe('mapBcbpLegToFormFields', () => {
     ).toBe('2024-02-29');
   });
 
-  it('uses the UTC year of the reference date', () => {
+  it('compares the flight day with the reference date in UTC', () => {
     const reference = new Date(Date.UTC(2026, 0, 1, 0, 30));
     const fields = fieldsFromBarcode(
       singleLegBarcode('1234', '014A', 'Y'),

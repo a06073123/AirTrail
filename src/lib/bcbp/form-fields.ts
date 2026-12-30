@@ -115,6 +115,46 @@ const chooseIssueYear = (
   return bestYear;
 };
 
+/*
+ * The flight date has no year. Use the calendar year whose Julian day is
+ * closest to the reference date, skipping years where that day does not exist.
+ */
+const chooseClosestFlightYear = (
+  julianDay: number,
+  referenceDate: Date,
+): number | null => {
+  const referenceYear = referenceDate.getUTCFullYear();
+  const referenceTime = referenceUtcTime(referenceDate);
+  if (!Number.isFinite(referenceTime)) return null;
+
+  let bestYear: number | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+
+  for (
+    let year = referenceYear - ISSUE_YEAR_RADIUS;
+    year <= referenceYear + ISSUE_YEAR_RADIUS;
+    year += 1
+  ) {
+    const flight = dateFromJulianDay(year, julianDay);
+    if (flight === null) continue;
+    const distance = Math.abs(flight.getTime() - referenceTime);
+    const bestYearDistance =
+      bestYear === null
+        ? Number.POSITIVE_INFINITY
+        : Math.abs(bestYear - referenceYear);
+    if (
+      distance < bestDistance ||
+      (distance === bestDistance &&
+        Math.abs(year - referenceYear) < bestYearDistance)
+    ) {
+      bestYear = year;
+      bestDistance = distance;
+    }
+  }
+
+  return bestYear;
+};
+
 export function mapBcbpLegToFormFields(
   pass: BcbpPass,
   legIndex: number,
@@ -131,8 +171,7 @@ export function mapBcbpLegToFormFields(
       referenceDate,
     );
   } else {
-    // The barcode has no year; the form date uses the reference calendar year.
-    year = referenceDate.getUTCFullYear();
+    year = chooseClosestFlightYear(leg.julianDay, referenceDate);
   }
   if (year === null) return null;
 
